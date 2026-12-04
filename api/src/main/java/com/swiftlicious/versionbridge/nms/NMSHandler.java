@@ -27,6 +27,7 @@ import com.swiftlicious.versionbridge.nms.entity.armorstand.FakeArmorStand;
 import com.swiftlicious.versionbridge.nms.entity.display.FakeItemDisplay;
 import com.swiftlicious.versionbridge.nms.entity.display.FakeTextDisplay;
 import com.swiftlicious.versionbridge.nms.entity.firework.FakeFirework;
+import com.swiftlicious.versionbridge.nms.entity.fishing.FakeFishingLine;
 import com.swiftlicious.versionbridge.nms.entity.wither.FakeWither;
 import com.swiftlicious.versionbridge.nms.entity.ghast.FakeGhast;
 import com.swiftlicious.versionbridge.nms.fluid.FluidData;
@@ -632,4 +633,26 @@ public interface NMSHandler {
 	 */
 	@NotNull
 	abstract FakeGhast createFakeGhast(@NotNull Location location);
+
+	/**
+	 * Creates a client-only fishing bobber with a real fishing line, cast by an
+	 * invisible, unlisted fake player. No entity is added to the server world.
+	 * Callers own viewer updates and must destroy the line for its viewers when
+	 * finished. Use {@link FakeFishingLine#anglerForHand(Location)} to place the
+	 * angler so the line starts at a given point.
+	 * <p>
+	 * The fake player for an angler id is created once and reused, so pass a stable
+	 * id (such as the owning entity's UUID) rather than a random one.
+	 *
+	 * @param anglerId a stable id for whoever is fishing
+	 * @param angler   the angler's feet position and facing, in a loaded world
+	 * @param bobber   the bobber's starting position, in the same world
+	 * @return the fishing line, or null on adapters that do not support it; no
+	 *         packets are sent until it is shown
+	 */
+	@Nullable
+	default FakeFishingLine createFakeFishingLine(@NotNull UUID anglerId, @NotNull Location angler,
+			@NotNull Location bobber) {
+		return null;
+	}
 }

@@ -48,6 +48,7 @@ import com.swiftlicious.versionbridge.nms.border.BorderColor;
 import com.swiftlicious.versionbridge.nms.bossbar.BossBarColor;
 import com.swiftlicious.versionbridge.nms.bossbar.BossBarOverlay;
 import com.swiftlicious.versionbridge.nms.entity.armorstand.FakeArmorStand;
+import com.swiftlicious.versionbridge.nms.entity.fishing.FakeFishingLine;
 import com.swiftlicious.versionbridge.nms.entity.display.FakeItemDisplay;
 import com.swiftlicious.versionbridge.nms.entity.display.FakeTextDisplay;
 import com.swiftlicious.versionbridge.nms.entity.firework.FakeFirework;
@@ -1174,6 +1175,16 @@ public class NMSUtils1_19_R1 implements NMSHandler {
 	@Override
 	public FakeArmorStand createFakeArmorStand(Location location) {
 		return new ArmorStandInstance(location);
+	}
+
+	@Override
+	public FakeFishingLine createFakeFishingLine(UUID anglerId, Location angler, Location bobber) {
+		try {
+			return new FishingLineInstance(anglerId, angler, bobber);
+		} catch (RuntimeException | LinkageError e) {
+			// A server this adapter cannot build fake players on; callers fall back to their own bobber.
+			return null;
+		}
 	}
 
 	@Override

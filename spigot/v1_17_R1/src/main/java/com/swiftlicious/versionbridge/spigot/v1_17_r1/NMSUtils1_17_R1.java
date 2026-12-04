@@ -1,9 +1,6 @@
 package com.swiftlicious.versionbridge.spigot.v1_17_r1;
 
-import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
-import net.minecraft.world.inventory.BrewingStandMenu;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,6 +51,7 @@ import com.swiftlicious.versionbridge.nms.border.BorderColor;
 import com.swiftlicious.versionbridge.nms.bossbar.BossBarColor;
 import com.swiftlicious.versionbridge.nms.bossbar.BossBarOverlay;
 import com.swiftlicious.versionbridge.nms.entity.armorstand.FakeArmorStand;
+import com.swiftlicious.versionbridge.nms.entity.fishing.FakeFishingLine;
 import com.swiftlicious.versionbridge.nms.entity.display.FakeItemDisplay;
 import com.swiftlicious.versionbridge.nms.entity.display.FakeTextDisplay;
 import com.swiftlicious.versionbridge.nms.entity.firework.FakeFirework;
@@ -84,8 +82,8 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
 import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
-import net.minecraft.network.protocol.game.ClientboundTabListPacket;
 import net.minecraft.network.protocol.game.ClientboundChatPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
 import net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
@@ -95,6 +93,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.network.protocol.game.ClientboundTabListPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundUpdateAdvancementsPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -116,6 +115,7 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.MinecartTNT;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
@@ -1203,6 +1203,16 @@ public class NMSUtils1_17_R1 implements NMSHandler {
 	@Override
 	public FakeArmorStand createFakeArmorStand(Location location) {
 		return new ArmorStandInstance(location);
+	}
+
+	@Override
+	public FakeFishingLine createFakeFishingLine(UUID anglerId, Location angler, Location bobber) {
+		try {
+			return new FishingLineInstance(anglerId, angler, bobber);
+		} catch (RuntimeException | LinkageError e) {
+			// A server this adapter cannot build fake players on; callers fall back to their own bobber.
+			return null;
+		}
 	}
 
 	@Override
