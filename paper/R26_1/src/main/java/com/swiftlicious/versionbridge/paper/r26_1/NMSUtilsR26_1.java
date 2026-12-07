@@ -1157,6 +1157,19 @@ public class NMSUtilsR26_1 implements NMSHandler {
 		serverPlayer.connection.send(packet);
 	}
 
+	@Override
+	public void sendClientSideEntityRotation(Player player, org.bukkit.entity.Entity entity, float yaw, float pitch) {
+		ServerPlayer serverPlayer = ((CraftPlayer) player).getHandle();
+		net.minecraft.world.entity.Entity handle = ((org.bukkit.craftbukkit.entity.CraftEntity) entity).getHandle();
+		byte yawAngle = (byte) (int) Math.floor(yaw * 256.0F / 360.0F);
+		byte pitchAngle = (byte) (int) Math.floor(pitch * 256.0F / 360.0F);
+		// The body follows the movement packet's rotation and the head its own.
+		serverPlayer.connection.send(new net.minecraft.network.protocol.game.ClientboundMoveEntityPacket.Rot(
+				entity.getEntityId(), yawAngle, pitchAngle, entity.isOnGround()));
+		serverPlayer.connection
+				.send(new net.minecraft.network.protocol.game.ClientboundRotateHeadPacket(handle, yawAngle));
+	}
+
 	// Client-only entity creation
 
 	@Override

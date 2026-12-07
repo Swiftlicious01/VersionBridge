@@ -555,6 +555,19 @@ public interface NMSHandler {
 	 */
 	abstract void removeClientSideEntity(@NotNull Player player, int... entityIDs);
 
+	/**
+	 * Turns an entity's head and body for one player only, using packets. Every
+	 * other player keeps seeing it as it is. The server's own rotation updates
+	 * replace this, so it suits an entity whose AI is off.
+	 * 
+	 * @param player the player to show the packet to.
+	 * @param entity the entity to turn.
+	 * @param yaw    the way it faces, in degrees.
+	 * @param pitch  how far it looks up or down, in degrees.
+	 */
+	abstract void sendClientSideEntityRotation(@NotNull Player player, @NotNull org.bukkit.entity.Entity entity,
+			float yaw, float pitch);
+
 	// Client-only entity creation
 
 	/**
