@@ -237,6 +237,61 @@ public class NMSUtils1_20_R2 implements NMSHandler {
 	}
 
 	@Override
+	public void showInPlayerList(Player viewer, Player target, @org.jetbrains.annotations.Nullable String displayNameJson) {
+		((CraftPlayer) viewer).getHandle().connection.send(playerInfo(java.util.EnumSet.of(
+				net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER,
+				net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED,
+				net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY,
+				net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE,
+				net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME),
+				((CraftPlayer) target).getHandle(), displayNameJson));
+	}
+
+	@Override
+	public void updatePlayerListName(Player viewer, Player target, @org.jetbrains.annotations.Nullable String displayNameJson) {
+		((CraftPlayer) viewer).getHandle().connection.send(playerInfo(java.util.EnumSet.of(
+				net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME),
+				((CraftPlayer) target).getHandle(), displayNameJson));
+	}
+
+	@Override
+	public void removeFromPlayerList(Player viewer, Player target) {
+		((CraftPlayer) viewer).getHandle().connection.send(
+				new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(
+						java.util.List.of(target.getUniqueId())));
+	}
+
+	/**
+	 * A player info packet for one real player, listed, with the name shown in
+	 * the list swapped for the one given.
+	 */
+	private net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket playerInfo(
+			java.util.EnumSet<net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action> actions,
+			net.minecraft.server.level.ServerPlayer shown, @org.jetbrains.annotations.Nullable String displayNameJson) {
+		final net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket packet =
+				new net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket(actions, java.util.List.of(shown));
+		final net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Entry real = packet.entries().get(0);
+		final net.minecraft.network.chat.Component name = displayNameJson == null ? real.displayName()
+				: CraftChatMessage.fromJSON(displayNameJson);
+		final net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Entry entry =
+				new net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Entry(real.profileId(), real.profile(), true, real.latency(), real.gameMode(), name, real.chatSession());
+		try {
+			for (java.lang.reflect.Field field : net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.class
+					.getDeclaredFields()) {
+				if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())
+						&& java.util.List.class.isAssignableFrom(field.getType())) {
+					field.setAccessible(true);
+					field.set(packet, java.util.List.of(entry));
+					return packet;
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			throw new IllegalStateException("Could not set the player list name", e);
+		}
+		throw new IllegalStateException("The player info packet has no entry list");
+	}
+
+	@Override
 	public Object getMinecraftComponent(String json) {
 		return CraftChatMessage.fromJSON(json);
 	}

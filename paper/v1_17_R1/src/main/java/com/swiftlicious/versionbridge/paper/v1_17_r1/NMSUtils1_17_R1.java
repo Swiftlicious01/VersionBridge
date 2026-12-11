@@ -224,6 +224,50 @@ public class NMSUtils1_17_R1 implements NMSHandler {
 	}
 
 	@Override
+	public void showInPlayerList(Player viewer, Player target, @org.jetbrains.annotations.Nullable String displayNameJson) {
+		final net.minecraft.server.level.ServerPlayer shown = ((CraftPlayer) target).getHandle();
+		final net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket add = withListName(shown, displayNameJson,
+				() -> new net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket(
+						net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket.Action.ADD_PLAYER, shown));
+		((CraftPlayer) viewer).getHandle().connection.send(add);
+	}
+
+	@Override
+	public void updatePlayerListName(Player viewer, Player target, @org.jetbrains.annotations.Nullable String displayNameJson) {
+		final net.minecraft.server.level.ServerPlayer shown = ((CraftPlayer) target).getHandle();
+		final net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket update = withListName(shown, displayNameJson,
+				() -> new net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket(
+						net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket.Action.UPDATE_DISPLAY_NAME, shown));
+		((CraftPlayer) viewer).getHandle().connection.send(update);
+	}
+
+	@Override
+	public void removeFromPlayerList(Player viewer, Player target) {
+		((CraftPlayer) viewer).getHandle().connection.send(new net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket(
+				net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket.Action.REMOVE_PLAYER,
+				((CraftPlayer) target).getHandle()));
+	}
+
+	/**
+	 * Builds a player info packet while the player's list name is briefly the
+	 * one given: the packet copies the name as it is made, and the server's own
+	 * name is put back straight after.
+	 */
+	private static net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket withListName(
+			net.minecraft.server.level.ServerPlayer shown, @org.jetbrains.annotations.Nullable String displayNameJson,
+			java.util.function.Supplier<net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket> packet) {
+		if (displayNameJson == null)
+			return packet.get();
+		final net.minecraft.network.chat.Component own = shown.listName;
+		shown.listName = CraftChatMessage.fromJSON(displayNameJson);
+		try {
+			return packet.get();
+		} finally {
+			shown.listName = own;
+		}
+	}
+
+	@Override
 	public Object getMinecraftComponent(String json) {
 		return CraftChatMessage.fromJSON(json);
 	}

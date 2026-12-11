@@ -46,6 +46,48 @@ public interface NMSHandler {
 	 * @param json the JSON string to convert.
 	 * @return the Minecraft chat component.
 	 */
+	// Player list (tab)
+
+	/**
+	 * Lists a player in one viewer's player list (tab), even while the viewer
+	 * cannot see them. Bukkit's hidePlayer takes a hidden player out of the
+	 * list as well; this puts them back without showing their body.
+	 *
+	 * @param viewer          whose player list
+	 * @param target          the player to list
+	 * @param displayNameJson the name to show in that viewer's list, as JSON, or
+	 *                        {@code null} for the target's own list name
+	 * @since 1.0.5
+	 */
+	default void showInPlayerList(@NotNull Player viewer, @NotNull Player target, @Nullable String displayNameJson) {
+	}
+
+	/**
+	 * Changes how one player is named in one viewer's player list only, such
+	 * as to mark a party member.
+	 *
+	 * @param viewer          whose player list
+	 * @param target          the listed player
+	 * @param displayNameJson the name to show, as JSON, or {@code null} to show
+	 *                        the target's own list name again
+	 * @since 1.0.5
+	 */
+	default void updatePlayerListName(@NotNull Player viewer, @NotNull Player target,
+			@Nullable String displayNameJson) {
+	}
+
+	/**
+	 * Takes a player out of one viewer's player list, such as when a player
+	 * listed with {@link #showInPlayerList} leaves while still hidden from
+	 * that viewer, which the server does not tell them about.
+	 *
+	 * @param viewer whose player list
+	 * @param target the player to take out
+	 * @since 1.0.5
+	 */
+	default void removeFromPlayerList(@NotNull Player viewer, @NotNull Player target) {
+	}
+
 	@NotNull
 	abstract Object getMinecraftComponent(@NotNull String json);
 
