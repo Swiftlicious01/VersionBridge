@@ -107,6 +107,36 @@ public class ReflectionUtils {
 		return null;
 	}
 
+	/**
+	 * Finds a mutable instance field by name, or, when the server's mappings
+	 * renamed it, by its position among the class's non-static, non-final fields
+	 * of that type.
+	 *
+	 * @param clazz the class declaring the field
+	 * @param type  the field type
+	 * @param name  the field name on this server's mappings
+	 * @param index the position used when no field has that name
+	 * @return the accessible field
+	 * @throws NoSuchFieldException when neither finds a field
+	 */
+	@NotNull
+	public static Field getMutableInstanceField(@NotNull Class<?> clazz, @NotNull Class<?> type,
+			@NotNull String name, int index) throws NoSuchFieldException {
+		for (Field field : clazz.getDeclaredFields()) {
+			if (field.getName().equals(name) && field.getType() == type && !Modifier.isStatic(field.getModifiers()))
+				return setAccessible(field);
+		}
+		int position = 0;
+		for (Field field : clazz.getDeclaredFields()) {
+			int modifiers = field.getModifiers();
+			if (field.getType() != type || Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers))
+				continue;
+			if (position++ == index)
+				return setAccessible(field);
+		}
+		throw new NoSuchFieldException(clazz.getName() + "." + name);
+	}
+
 	@Nullable
 	public static Field getInstanceDeclaredField(final Class<?> clazz, final int index) {
 		int i = 0;

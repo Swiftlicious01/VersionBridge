@@ -1039,6 +1039,49 @@ public class NMSUtils1_19_R3 implements NMSHandler {
 		}
 	}
 
+	/**
+	 * Ticks until a fish starts swimming to the hook. Spigot has no API for it, so
+	 * it is read from the hook itself: 'k' on these mappings, otherwise the
+	 * fourth mutable int field (after outOfWaterTime, life and nibble) on every
+	 * supported version. Null when neither is found.
+	 */
+	private final @org.jetbrains.annotations.Nullable Field timeUntilLuredField = findTimeUntilLured();
+
+	private static @org.jetbrains.annotations.Nullable Field findTimeUntilLured() {
+		try {
+			return com.swiftlicious.versionbridge.nms.util.ReflectionUtils.getMutableInstanceField(FishingHook.class,
+					int.class, "k", 3);
+		} catch (NoSuchFieldException missing) {
+			return null;
+		}
+	}
+
+	@Override
+	public void setWaitTime(FishHook hook, int ticks) {
+		FishingHook fishingHook = ((CraftFishHook) hook).getHandle();
+		try {
+			timeUntilLured().setInt(fishingHook, ticks);
+		} catch (IllegalAccessException e) {
+			throw new RuntimeException("Failed to set the fishing wait time", e);
+		}
+	}
+
+	@Override
+	public int getWaitTime(FishHook hook) {
+		FishingHook fishingHook = ((CraftFishHook) hook).getHandle();
+		try {
+			return timeUntilLured().getInt(fishingHook);
+		} catch (IllegalAccessException e) {
+			throw new RuntimeException("Failed to read the fishing wait time", e);
+		}
+	}
+
+	private Field timeUntilLured() {
+		if (timeUntilLuredField == null)
+			throw new IllegalStateException("FishingHook.timeUntilLured was not found on this server");
+		return timeUntilLuredField;
+	}
+
 	// Items and player actions
 
 	@Override

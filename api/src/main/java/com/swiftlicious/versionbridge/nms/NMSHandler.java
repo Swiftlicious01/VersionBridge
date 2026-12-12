@@ -398,7 +398,8 @@ public interface NMSHandler {
 	abstract UUID getFishingHookOwner(@NotNull FishHook hook);
 
 	/**
-	 * Sets the vanilla fishing wait time.
+	 * Sets the vanilla fishing wait time. The default uses Paper's API; Spigot
+	 * adapters override it, since Spigot has no such method.
 	 * 
 	 * @param hook  the hook to set the wait time for.
 	 * @param ticks the amount of ticks the hook needs to wait for.
@@ -408,7 +409,8 @@ public interface NMSHandler {
 	}
 
 	/**
-	 * Gets the vanilla fishing wait time.
+	 * Gets the vanilla fishing wait time. The default uses Paper's API; Spigot
+	 * adapters override it, since Spigot has no such method.
 	 * 
 	 * @param hook the hook to get the wait time for.
 	 * @return the amount of ticks before the wait time is over.
