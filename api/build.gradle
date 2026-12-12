@@ -1,6 +1,8 @@
 dependencies {
     // Paper API
     compileOnly "io.papermc.paper:paper-api:1.20.4-R0.1-SNAPSHOT"
+    // Netty comes with every server; ghost blocks filter a player's packets with it.
+    compileOnly "io.netty:netty-transport:4.1.87.Final"
 }
 
 java {
