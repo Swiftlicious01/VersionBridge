@@ -398,6 +398,19 @@ public interface NMSHandler {
 	abstract UUID getFishingHookOwner(@NotNull FishHook hook);
 
 	/**
+	 * Shows fixed text in place of a score's number, such as the hearts under a
+	 * player's name. Paper has API for this, so the default does nothing; the
+	 * Spigot adapters from 26.1 set it on the server's own scoreboard.
+	 *
+	 * @param score    the score
+	 * @param jsonText the text, as JSON
+	 * @return whether the score now shows the text
+	 */
+	default boolean setScoreText(@NotNull org.bukkit.scoreboard.Score score, @NotNull String jsonText) {
+		return false;
+	}
+
+	/**
 	 * Sets the vanilla fishing wait time. The default uses Paper's API; Spigot
 	 * adapters override it, since Spigot has no such method.
 	 * 

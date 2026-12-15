@@ -195,12 +195,16 @@ public class NMSUtilsR26_3 implements NMSHandler {
 			throw new RuntimeException("Failed to get hook biting state", e);
 		}
 		try {
-			// Step 1: Find Connection field in ServerGamePacketListenerImpl
-			for (Field field : ServerGamePacketListenerImpl.class.getDeclaredFields()) {
-				if (Connection.class.isAssignableFrom(field.getType())) {
-					field.setAccessible(true);
-					connectionField = field;
-					break;
+			// Step 1: Find the Connection field; from 1.20.2 it is declared in
+			// ServerCommonPacketListenerImpl, a superclass, so walk up the hierarchy.
+			for (Class<?> type = ServerGamePacketListenerImpl.class; type != null
+					&& connectionField == null; type = type.getSuperclass()) {
+				for (Field field : type.getDeclaredFields()) {
+					if (Connection.class.isAssignableFrom(field.getType())) {
+						field.setAccessible(true);
+						connectionField = field;
+						break;
+					}
 				}
 			}
 
@@ -1387,5 +1391,21 @@ public class NMSUtilsR26_3 implements NMSHandler {
 	@Override
 	public com.swiftlicious.versionbridge.nms.entity.ghast.FakeGhast createFakeGhast(Location location) {
 		return new GhastInstance(location);
+	}
+
+	@Override
+	public boolean setScoreText(@org.jetbrains.annotations.NotNull org.bukkit.scoreboard.Score score,
+			@org.jetbrains.annotations.NotNull String jsonText) {
+		// Spigot has no API for a score's number format; the server's scoreboard has.
+		if (!(score.getScoreboard() instanceof org.bukkit.craftbukkit.scoreboard.CraftScoreboard craftBoard))
+			return false;
+		final net.minecraft.world.scores.Scoreboard board = craftBoard.getHandle();
+		final net.minecraft.world.scores.Objective objective = board.getObjective(score.getObjective().getName());
+		if (objective == null)
+			return false;
+		board.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(score.getEntry()), objective)
+				.numberFormatOverride(new net.minecraft.network.chat.numbers.FixedFormat(
+						org.bukkit.craftbukkit.util.CraftChatMessage.fromJSON(jsonText)));
+		return true;
 	}
 }

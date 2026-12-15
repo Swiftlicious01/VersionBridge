@@ -293,6 +293,7 @@ public final class GhostBlocks {
 					return Class.forName("net.minecraft.network.protocol.game." + name, false, loader);
 				} catch (ClassNotFoundException missing) {
 					// The other mapping's name is tried next.
+					continue;
 				}
 			}
 			return null;
@@ -329,6 +330,7 @@ public final class GhostBlocks {
 					pipeline.addLast(owner.handlerName, filter);
 			} catch (IllegalArgumentException alreadyAdded) {
 				// Added by another thread a moment ago.
+				return;
 			}
 		}
 
@@ -339,6 +341,7 @@ public final class GhostBlocks {
 					channel.pipeline().remove(handlerName);
 			} catch (ReflectiveOperationException | java.util.NoSuchElementException gone) {
 				// The connection is closed, or the filter already went with it.
+				return;
 			}
 		}
 

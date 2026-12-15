@@ -198,12 +198,16 @@ public class NMSUtils1_21_R1 implements NMSHandler {
 			throw new RuntimeException("Could not access FishingHook.ownerUUID", e);
 		}
 		try {
-			// Step 1: Find Connection field in ServerGamePacketListenerImpl
-			for (Field field : ServerGamePacketListenerImpl.class.getDeclaredFields()) {
-				if (Connection.class.isAssignableFrom(field.getType())) {
-					field.setAccessible(true);
-					connectionField = field;
-					break;
+			// Step 1: Find the Connection field; from 1.20.2 it is declared in
+			// ServerCommonPacketListenerImpl, a superclass, so walk up the hierarchy.
+			for (Class<?> type = ServerGamePacketListenerImpl.class; type != null
+					&& connectionField == null; type = type.getSuperclass()) {
+				for (Field field : type.getDeclaredFields()) {
+					if (Connection.class.isAssignableFrom(field.getType())) {
+						field.setAccessible(true);
+						connectionField = field;
+						break;
+					}
 				}
 			}
 

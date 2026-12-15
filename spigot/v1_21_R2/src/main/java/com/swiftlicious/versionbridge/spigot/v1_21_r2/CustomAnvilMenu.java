@@ -58,6 +58,8 @@ public class CustomAnvilMenu extends AnvilInputMenu {
 		menu.checkReachable = false;
 
 		Component titleComponent = CraftChatMessage.fromJSON(jsonTitle);
+		// Spigot builds the inventory view from the menu's title and fails without one.
+		menu.setTitle(titleComponent);
 		ClientboundOpenScreenPacket openPacket = new ClientboundOpenScreenPacket(containerId, MenuType.ANVIL,
 				titleComponent);
 		nmsPlayer.connection.send(openPacket);
