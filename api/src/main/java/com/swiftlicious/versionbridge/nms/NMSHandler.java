@@ -398,6 +398,23 @@ public interface NMSHandler {
 	abstract UUID getFishingHookOwner(@NotNull FishHook hook);
 
 	/**
+	 * Asks the server to load the chunks around one in the background and keep
+	 * them, or lets them go again. Nothing waits on the load: the chunk system
+	 * does it over the next ticks. The default does nothing; the Spigot adapters
+	 * from 26.1 hold them with a plugin ticket.
+	 *
+	 * @param world  the world
+	 * @param chunkX the middle chunk's x
+	 * @param chunkZ the middle chunk's z
+	 * @param radius how many chunks around it
+	 * @param hold   true to load and keep them, false to let them go
+	 * @return whether the server took the request
+	 */
+	default boolean holdChunks(@NotNull World world, int chunkX, int chunkZ, int radius, boolean hold) {
+		return false;
+	}
+
+	/**
 	 * Shows fixed text in place of a score's number, such as the hearts under a
 	 * player's name. Paper has API for this, so the default does nothing; the
 	 * Spigot adapters from 26.1 set it on the server's own scoreboard.

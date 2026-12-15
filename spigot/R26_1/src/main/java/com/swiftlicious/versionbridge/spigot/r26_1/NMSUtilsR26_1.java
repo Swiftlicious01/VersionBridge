@@ -1402,4 +1402,19 @@ public class NMSUtilsR26_1 implements NMSHandler {
 						org.bukkit.craftbukkit.util.CraftChatMessage.fromJSON(jsonText)));
 		return true;
 	}
+
+	@Override
+	public boolean holdChunks(@org.jetbrains.annotations.NotNull org.bukkit.World world, int chunkX, int chunkZ,
+			int radius, boolean hold) {
+		// Bukkit's addPluginChunkTicket loads the chunk on the spot; a ticket on its
+		// own lets the chunk system load it in the background.
+		final net.minecraft.server.level.ServerChunkCache chunks = ((org.bukkit.craftbukkit.CraftWorld) world).getHandle()
+				.getChunkSource();
+		final net.minecraft.world.level.ChunkPos position = new net.minecraft.world.level.ChunkPos(chunkX, chunkZ);
+		if (hold)
+			chunks.addTicketWithRadius(net.minecraft.server.level.TicketType.PLUGIN, position, radius);
+		else
+			chunks.removeTicketWithRadius(net.minecraft.server.level.TicketType.PLUGIN, position, radius);
+		return true;
+	}
 }
