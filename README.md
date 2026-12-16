@@ -1,7 +1,7 @@
 # VersionBridge
 
 This standalone Gradle project builds a shared NMS API and Paper/Spigot
-adapters for Minecraft 1.17 through 26.3. It is a build dependency, not a
+adapters for Minecraft 1.17 through 26.4. It is a build dependency, not a
 server plugin. Multiple consuming plugins can use the same adapter release.
 
 Eclipse imports the API and each version adapter as a project, such as
