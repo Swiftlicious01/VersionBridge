@@ -1,0 +1,11 @@
+plugins {
+    id 'io.papermc.paperweight.userdev'
+}
+
+dependencies {
+    // Paper 26.4 development bundle
+    paperweightDevelopmentBundle 'io.papermc.paper:dev-bundle:26.4.build.+'
+    
+    // Shared internal API module
+    compileOnly project(":api")
+}
