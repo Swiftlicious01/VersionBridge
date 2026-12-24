@@ -11,6 +11,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.Wither;
 import org.bukkit.entity.minecart.ExplosiveMinecart;
 import org.bukkit.inventory.Inventory;
@@ -28,8 +29,13 @@ import com.swiftlicious.versionbridge.nms.entity.display.FakeItemDisplay;
 import com.swiftlicious.versionbridge.nms.entity.display.FakeTextDisplay;
 import com.swiftlicious.versionbridge.nms.entity.firework.FakeFirework;
 import com.swiftlicious.versionbridge.nms.entity.fishing.FakeFishingLine;
+import com.swiftlicious.versionbridge.nms.entity.dragon.FakeDragon;
 import com.swiftlicious.versionbridge.nms.entity.wither.FakeWither;
 import com.swiftlicious.versionbridge.nms.entity.ghast.FakeGhast;
+import com.swiftlicious.versionbridge.nms.encounter.EndermanAIUtils;
+import com.swiftlicious.versionbridge.nms.encounter.EndermiteAIUtils;
+import com.swiftlicious.versionbridge.nms.encounter.PhantomAIUtils;
+import com.swiftlicious.versionbridge.nms.entity.phantom.FakePhantom;
 import com.swiftlicious.versionbridge.nms.fluid.FluidData;
 import com.swiftlicious.versionbridge.nms.inventory.HandSlot;
 
@@ -524,6 +530,28 @@ public interface NMSHandler {
 	 */
 	abstract void cancelLavaRainRiptide(@NotNull Player player, @NotNull HandSlot hand);
 
+	// Worlds
+
+	/**
+	 * Detaches the vanilla Ender Dragon fight from an End-type world, so the
+	 * world never spawns its own dragon, builds an exit portal or gateways, or
+	 * shows the fight's boss bar. Dragons spawned by a plugin in that world are
+	 * then ordinary entities: their death places nothing and drops the
+	 * repeat-kill experience. Call it on the server thread right after the world
+	 * is created or loaded, before it ticks.
+	 *
+	 * <p>
+	 * The server checks the world's fight for null wherever it is used, as it
+	 * does for worlds that are not the End. Each version module clears it with
+	 * that version's own server code.
+	 * </p>
+	 *
+	 * @param world the world
+	 * @return true when the world has no dragon fight afterwards
+	 * @since 1.0.11
+	 */
+	abstract boolean detachDragonFight(@NotNull World world);
+
 	// Entity behavior
 
 	/**
@@ -542,6 +570,20 @@ public interface NMSHandler {
 	 * @param bukkitWither the Bukkit Wither entity to restrict
 	 */
 	abstract void restrictWitherAI(@NotNull Wither bukkitWither);
+
+	/**
+	 * Restricts an Ender Dragon so a plugin can fly it: it hovers in place instead
+	 * of flying the vanilla phases (circling, strafing, perching), is detached
+	 * from any dragon fight and treats its current position as its fight centre,
+	 * so a phase the game falls back to stays here instead of heading for the
+	 * main End's portal. Its body still hurts and knocks back what it touches.
+	 * Call it on the server thread after spawning the dragon, and again whenever
+	 * its flight is handed back to the plugin.
+	 *
+	 * @param bukkitDragon the Bukkit Ender Dragon entity to restrict
+	 * @since 1.0.11
+	 */
+	abstract void restrictDragonAI(@NotNull EnderDragon bukkitDragon);
 
 	/**
 	 * Enables native flight physics while removing autonomous movement and attack
@@ -711,6 +753,18 @@ public interface NMSHandler {
 	abstract FakeWither createFakeWither(@NotNull Location location);
 
 	/**
+	 * Creates a client-only Ender Dragon for cosmetic animations, such as a death
+	 * animation. No entity is added to the server world. Callers own viewer
+	 * updates and must destroy the visual for its viewers when finished.
+	 *
+	 * @param location the initial position and rotation in a loaded world
+	 * @return the fake dragon instance; no packets are sent until it is shown
+	 * @since 1.0.11
+	 */
+	@NotNull
+	abstract FakeDragon createFakeDragon(@NotNull Location location);
+
+	/**
 	 * Creates a client-only Ghast for cosmetic animations. The model is never added
 	 * to the server world and therefore has no AI, collisions or drops. Callers own
 	 * viewer updates and must destroy the model when finished.
@@ -720,6 +774,43 @@ public interface NMSHandler {
 	 */
 	@NotNull
 	abstract FakeGhast createFakeGhast(@NotNull Location location);
+
+	/**
+	 * Creates a client-only Phantom for cosmetic animations, such as a death
+	 * scene. The model is never added to the server world and therefore has no AI,
+	 * collisions or drops. Callers own viewer updates and must destroy the model
+	 * when finished.
+	 *
+	 * @param location the initial position and rotation in a loaded world
+	 * @param size     the Phantom size, as Phantom#setSize uses (0 is the smallest)
+	 * @return the fake Phantom instance; no packets are sent until it is shown
+	 */
+	@NotNull
+	abstract FakePhantom createFakePhantom(@NotNull Location location, int size);
+
+	/**
+	 * Returns this server version's encounter AI editor for endermen.
+	 *
+	 * @return the enderman AI editor
+	 */
+	@NotNull
+	abstract EndermanAIUtils getEndermanAI();
+
+	/**
+	 * Returns this server version's encounter AI editor for endermites.
+	 *
+	 * @return the endermite AI editor
+	 */
+	@NotNull
+	abstract EndermiteAIUtils getEndermiteAI();
+
+	/**
+	 * Returns this server version's encounter AI editor for phantoms.
+	 *
+	 * @return the phantom AI editor
+	 */
+	@NotNull
+	abstract PhantomAIUtils getPhantomAI();
 
 	/**
 	 * Creates a client-only fishing bobber with a real fishing line, cast by an

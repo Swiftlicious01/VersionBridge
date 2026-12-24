@@ -1119,6 +1119,39 @@ public class NMSUtils1_18_R1 implements NMSHandler {
 	}
 
 	@Override
+	public void restrictDragonAI(org.bukkit.entity.EnderDragon bukkitDragon) {
+		final net.minecraft.world.entity.boss.enderdragon.EnderDragon dragon = ((org.bukkit.craftbukkit.v1_18_R1.entity.CraftEnderDragon) bukkitDragon)
+				.getHandle();
+		// This version has no fight centre to move; hovering keeps the dragon away from
+		// the vanilla phases that fly toward the main End's portal.
+		dragon.getPhaseManager()
+				.setPhase(net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase.HOVERING);
+	}
+
+	@Override
+	public boolean detachDragonFight(org.bukkit.World world) {
+		final net.minecraft.server.level.ServerLevel level = ((org.bukkit.craftbukkit.v1_18_R1.CraftWorld) world).getHandle();
+		if (level.dragonFight() == null)
+			return true;
+		// This version keeps the fight in a final field with no setter, so the field
+		// is cleared directly. It is found by its type, which stays correct after the
+		// server jar is remapped.
+		for (java.lang.reflect.Field field : net.minecraft.server.level.ServerLevel.class.getDeclaredFields()) {
+			if (field.getType() != net.minecraft.world.level.dimension.end.EndDragonFight.class
+					|| java.lang.reflect.Modifier.isStatic(field.getModifiers()))
+				continue;
+			try {
+				field.setAccessible(true);
+				field.set(level, null);
+			} catch (IllegalAccessException | RuntimeException ex) {
+				return false;
+			}
+			break;
+		}
+		return level.dragonFight() == null;
+	}
+
+	@Override
 	public void prepareControlledFlight(org.bukkit.entity.Mob mob) {
 		final net.minecraft.world.entity.Mob handle = ((org.bukkit.craftbukkit.v1_18_R1.entity.CraftMob) mob).getHandle();
 		// Keep native movement physics enabled without competing wander/attack goals.
@@ -1282,7 +1315,37 @@ public class NMSUtils1_18_R1 implements NMSHandler {
 	}
 
 	@Override
+	public com.swiftlicious.versionbridge.nms.entity.dragon.FakeDragon createFakeDragon(Location location) {
+		return new DragonInstance(location);
+	}
+
+	@Override
 	public com.swiftlicious.versionbridge.nms.entity.ghast.FakeGhast createFakeGhast(Location location) {
 		return new GhastInstance(location);
+	}
+
+	@Override
+	public com.swiftlicious.versionbridge.nms.entity.phantom.FakePhantom createFakePhantom(Location location,
+			int size) {
+		return new PhantomInstance(location, size);
+	}
+
+	private final EndermanAIGoals endermanAI = new EndermanAIGoals();
+	private final EndermiteAIGoals endermiteAI = new EndermiteAIGoals();
+	private final PhantomAIGoals phantomAI = new PhantomAIGoals();
+
+	@Override
+	public com.swiftlicious.versionbridge.nms.encounter.EndermanAIUtils getEndermanAI() {
+		return endermanAI;
+	}
+
+	@Override
+	public com.swiftlicious.versionbridge.nms.encounter.EndermiteAIUtils getEndermiteAI() {
+		return endermiteAI;
+	}
+
+	@Override
+	public com.swiftlicious.versionbridge.nms.encounter.PhantomAIUtils getPhantomAI() {
+		return phantomAI;
 	}
 }
