@@ -684,6 +684,21 @@ public interface NMSHandler {
 	abstract void sendClientSideEntityRotation(@NotNull Player player, @NotNull org.bukkit.entity.Entity entity,
 			float yaw, float pitch);
 
+	/**
+	 * Shows or hides an entity's glowing outline for one player only, using
+	 * packets. Every other player keeps seeing the entity as the server has it.
+	 * The server's own updates to the entity's flags (catching fire, sneaking,
+	 * becoming invisible) and the entity being sent again after it leaves view
+	 * replace this, so callers refresh it regularly. Turning it off sends the
+	 * server's real flags, so an entity glowing for everyone keeps glowing.
+	 * 
+	 * @param player  the player to show the outline to.
+	 * @param entity  the entity to outline.
+	 * @param glowing whether the player sees it glowing.
+	 */
+	abstract void sendClientSideGlowing(@NotNull Player player, @NotNull org.bukkit.entity.Entity entity,
+			boolean glowing);
+
 	// Client-only entity creation
 
 	/**

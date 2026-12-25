@@ -1234,6 +1234,23 @@ public class NMSUtils1_18_R2 implements NMSHandler {
 				.send(new net.minecraft.network.protocol.game.ClientboundRotateHeadPacket(handle, yawAngle));
 	}
 
+	@Override
+	public void sendClientSideGlowing(Player player, org.bukkit.entity.Entity entity, boolean glowing) {
+		ServerPlayer serverPlayer = ((CraftPlayer) player).getHandle();
+		net.minecraft.world.entity.Entity handle = ((org.bukkit.craftbukkit.v1_18_R2.entity.CraftEntity) entity).getHandle();
+		// Index 0 holds the entity's shared flags; 0x40 is the glowing outline.
+		final net.minecraft.network.syncher.EntityDataAccessor<Byte> flags = new net.minecraft.network.syncher.EntityDataAccessor<>(
+				0, net.minecraft.network.syncher.EntityDataSerializers.BYTE);
+		final byte current = handle.getEntityData().get(flags);
+		final byte value = glowing ? (byte) (current | 0x40) : current;
+		// This version builds the packet from a data set, so carry just the flags.
+		final net.minecraft.network.syncher.SynchedEntityData data = new net.minecraft.network.syncher.SynchedEntityData(
+				handle);
+		data.define(flags, value);
+		serverPlayer.connection
+				.send(new net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket(handle.getId(), data, true));
+	}
+
 	// Client-only entity creation
 
 	@Override
