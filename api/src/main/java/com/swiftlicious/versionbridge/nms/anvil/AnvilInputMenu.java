@@ -12,6 +12,9 @@ public abstract class AnvilInputMenu {
 	protected final Player player;
 	protected final Plugin plugin;
 
+	/** Folia has no global Bukkit scheduler; tasks for a player run on its entity scheduler. */
+	private static final boolean FOLIA = isFolia();
+
 	private Runnable onClose; // safe callback
 
 	public AnvilInputMenu(Player player, Plugin plugin) {
@@ -24,9 +27,26 @@ public abstract class AnvilInputMenu {
 	}
 
 	protected void triggerCloseCallback() {
-		if (onClose != null) {
-			Bukkit.getScheduler().runTask(plugin, onClose);
-			onClose = null; // ensure only runs once
+		final Runnable callback = onClose;
+		if (callback == null)
+			return;
+		onClose = null; // ensure only runs once
+		// Menus still open at shutdown close after the plugin is disabled; nothing is
+		// left to call back, and scheduling then throws.
+		if (!plugin.isEnabled())
+			return;
+		if (FOLIA)
+			player.getScheduler().run(plugin, task -> callback.run(), null);
+		else
+			Bukkit.getScheduler().runTask(plugin, callback);
+	}
+
+	private static boolean isFolia() {
+		try {
+			Class.forName("io.papermc.paper.threadedregions.RegionizedServer");
+			return true;
+		} catch (ClassNotFoundException ignored) {
+			return false;
 		}
 	}
 
