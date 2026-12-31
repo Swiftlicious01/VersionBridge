@@ -37,6 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * A zombie only its viewers see, such as one a player is disguised as. It is
@@ -94,7 +95,9 @@ public final class ZombieInstance implements FakeZombie {
 	private void sendSpawn(Player player) {
 		final ServerPlayer handle = ((CraftPlayer) player).getHandle();
 		position(location, onGround);
-		handle.connection.send(new ClientboundAddEntityPacket(zombie, 0, zombie.blockPosition()));
+		handle.connection.send(new ClientboundAddEntityPacket(zombie.getId(), zombie.getUUID(), location.getX(),
+				location.getY(), location.getZ(), location.getPitch(), location.getYaw(), zombie.getType(), 0, Vec3.ZERO,
+				location.getYaw()));
 		viewers.put(player.getUniqueId(), new ViewerState(player, location.clone()));
 		handle.connection.send(metaPacket());
 		handle.connection.send(new ClientboundRotateHeadPacket(zombie, packedAngle(location.getYaw())));

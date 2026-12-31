@@ -807,6 +807,22 @@ public interface NMSHandler {
 	}
 
 	/**
+	 * Creates a figure that looks like a player, with a skin, shown only to
+	 * the players it is spawned for and never in the tab list. It is never
+	 * added to the server world. Callers own viewer updates and must destroy it
+	 * for its viewers when finished.
+	 *
+	 * @param location the initial position and rotation in a loaded world
+	 * @return the fake player, or null on versions before 1.21.9, which have no
+	 *         way to show one without a tab list entry
+	 * @since 1.0.15
+	 */
+	@Nullable
+	default com.swiftlicious.versionbridge.nms.entity.player.FakePlayer createFakePlayer(@NotNull Location location) {
+		return null;
+	}
+
+	/**
 	 * Makes a player attack an entity as a hit of their own does: the damage
 	 * of what they hold, critical hits, knockback and the damage events. Used
 	 * when they hit a client-only stand-in for that entity, such as a disguise.

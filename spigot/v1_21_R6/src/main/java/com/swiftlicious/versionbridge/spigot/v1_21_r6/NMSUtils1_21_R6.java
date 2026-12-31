@@ -1442,6 +1442,11 @@ public class NMSUtils1_21_R6 implements NMSHandler {
 	}
 
 	@Override
+	public com.swiftlicious.versionbridge.nms.entity.player.FakePlayer createFakePlayer(Location location) {
+		return new PlayerInstance(location);
+	}
+
+	@Override
 	public boolean attack(Player attacker, org.bukkit.entity.Entity target) {
 		if (!(target instanceof org.bukkit.craftbukkit.v1_21_R6.entity.CraftEntity craft))
 			return false;
