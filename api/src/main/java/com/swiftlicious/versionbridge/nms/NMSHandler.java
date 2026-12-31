@@ -791,6 +791,36 @@ public interface NMSHandler {
 	abstract FakeGhast createFakeGhast(@NotNull Location location);
 
 	/**
+	 * Creates a client-only zombie, such as one a player is disguised as. The
+	 * model is never added to the server world and therefore has no AI,
+	 * collisions or drops. Callers own viewer updates and must destroy it for
+	 * its viewers when finished.
+	 *
+	 * @param location the initial position and rotation in a loaded world
+	 * @return the fake zombie, or null on adapters that do not support it; no
+	 *         packets are sent until it is shown
+	 * @since 1.0.14
+	 */
+	@Nullable
+	default com.swiftlicious.versionbridge.nms.entity.zombie.FakeZombie createFakeZombie(@NotNull Location location) {
+		return null;
+	}
+
+	/**
+	 * Makes a player attack an entity as a hit of their own does: the damage
+	 * of what they hold, critical hits, knockback and the damage events. Used
+	 * when they hit a client-only stand-in for that entity, such as a disguise.
+	 *
+	 * @param attacker who attacks
+	 * @param target   what they attack
+	 * @return whether the attack was made; false on adapters that do not support it
+	 * @since 1.0.14
+	 */
+	default boolean attack(@NotNull Player attacker, @NotNull org.bukkit.entity.Entity target) {
+		return false;
+	}
+
+	/**
 	 * Creates a client-only Phantom for cosmetic animations, such as a death
 	 * scene. The model is never added to the server world and therefore has no AI,
 	 * collisions or drops. Callers own viewer updates and must destroy the model

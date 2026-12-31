@@ -1,0 +1,72 @@
+package com.swiftlicious.versionbridge.nms.entity.zombie;
+
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import com.swiftlicious.versionbridge.nms.entity.FakeNamedEntity;
+
+/**
+ * A zombie that exists only on the screens it is sent to, such as one a
+ * player is disguised as. The server never holds it, so it has no AI,
+ * collisions or drops; everything it does is sent to each viewer.
+ *
+ * <p>
+ * Its name, equipment and glow are kept here and sent with
+ * {@link #spawn(Player)}, {@link #updateMetaData(Player)} and
+ * {@link #updateEquipment(Player)}.
+ * </p>
+ *
+ * @since 1.0.14
+ */
+public interface FakeZombie extends FakeNamedEntity {
+
+	/**
+	 * Moves it for one viewer, its body and head turned to the location's yaw
+	 * and its head to its pitch.
+	 *
+	 * @param viewer   who sees it move
+	 * @param location where it stands now
+	 * @param onGround whether it stands on the ground, for the client's smoothing
+	 */
+	void move(@NotNull Player viewer, @NotNull Location location, boolean onGround);
+
+	/**
+	 * What it holds or wears in one slot; null or air leaves the slot empty.
+	 * Sent with the next {@link #updateEquipment(Player)} or spawn.
+	 *
+	 * @param slot the slot
+	 * @param item the item
+	 */
+	void equipment(@NotNull EquipmentSlot slot, @Nullable ItemStack item);
+
+	/** Sends its equipment to one viewer. */
+	void updateEquipment(@NotNull Player viewer);
+
+	/**
+	 * Whether it glows. Sent with the next {@link #updateMetaData(Player)} or
+	 * spawn.
+	 */
+	void glowing(boolean glowing);
+
+	/** Swings its main arm for one viewer, as a hit does. */
+	void swing(@NotNull Player viewer);
+
+	/**
+	 * Flashes it red for one viewer, as being hurt does.
+	 *
+	 * @param viewer who sees it
+	 * @param yaw    the direction the hit came from
+	 */
+	void hurt(@NotNull Player viewer, float yaw);
+
+	/** Removes it from every viewer's screen. */
+	void destroyAll();
+
+	/** Where it was last moved to. */
+	@NotNull
+	Location getLocation();
+}

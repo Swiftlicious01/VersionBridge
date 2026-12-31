@@ -47,6 +47,7 @@ public class ArmorStandInstance implements FakeArmorStand {
 	private boolean gravity = false;
 	private boolean basePlate = false;
 	private boolean marker = false;
+	private boolean arms = false;
 	private String name;
 	private final List<Pair<EquipmentSlot, ItemStack>> equipments = new ArrayList<>();
 	private final int entityID = SelfIncreaseEntityID.getAndIncrease();
@@ -84,13 +85,21 @@ public class ArmorStandInstance implements FakeArmorStand {
 	}
 
 	@Override
+	public void arms(boolean arms) {
+		this.arms = arms;
+	}
+
+	@Override
 	public void name(String json) {
 		this.name = json;
 	}
 
 	@Override
 	public void equipment(org.bukkit.inventory.EquipmentSlot slot, org.bukkit.inventory.ItemStack itemStack) {
-		this.equipments.add(Pair.of(CraftEquipmentSlot.getNMS(slot), CraftItemStack.asNMSCopy(itemStack)));
+		final EquipmentSlot nmsSlot = CraftEquipmentSlot.getNMS(slot);
+		// One item a slot: a new one replaces what the slot held.
+		this.equipments.removeIf(pair -> pair.getFirst() == nmsSlot);
+		this.equipments.add(Pair.of(nmsSlot, CraftItemStack.asNMSCopy(itemStack)));
 	}
 
 	@Override
@@ -184,6 +193,8 @@ public class ArmorStandInstance implements FakeArmorStand {
 		}
 
 		byte armorStandFlags = 0x00;
+		if (arms)
+			armorStandFlags |= 0x04; // Arms
 
 		if (small) {
 			armorStandFlags |= 0x01; // Small
