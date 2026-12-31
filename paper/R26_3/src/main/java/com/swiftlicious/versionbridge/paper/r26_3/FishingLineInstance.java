@@ -20,7 +20,7 @@ import com.swiftlicious.versionbridge.nms.util.SelfIncreaseEntityID;
 
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
+import net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
@@ -39,6 +39,8 @@ import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 
 /**
  * A fishing bobber and line that only exist on the viewers' clients. The game
@@ -125,7 +127,7 @@ public class FishingLineInstance implements FakeFishingLine {
 		send(handle, anglerData());
 		send(handle, new ClientboundRotateHeadPacket(angler, headYaw()));
 		// A swinging player turns its body to where it looks, and the line hangs from the body.
-		send(handle, new ClientboundAnimatePacket(angler, 0));
+		send(handle, new ClientboundSwingAnimationPacket(angler, InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT));
 		// The bobber's owner must already exist on the client, or the bobber is thrown away.
 		send(handle, new ClientboundAddEntityPacket(bobberID, bobberUUID, bobberLocation.getX(), bobberLocation.getY(),
 				bobberLocation.getZ(), 0F, 0F, EntityTypes.FISHING_BOBBER, anglerID, Vec3.ZERO, 0D));
@@ -155,7 +157,7 @@ public class FishingLineInstance implements FakeFishingLine {
 		send(handle, new ClientboundSetEntityMotionPacket(bobberID, Vec3.ZERO));
 		if (moves++ % SWING_EVERY == 0) {
 			placeAngler();
-			send(handle, new ClientboundAnimatePacket(angler, 0));
+			send(handle, new ClientboundSwingAnimationPacket(angler, InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT));
 		}
 	}
 

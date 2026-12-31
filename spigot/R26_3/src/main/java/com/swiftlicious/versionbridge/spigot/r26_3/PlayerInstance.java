@@ -22,7 +22,7 @@ import com.mojang.datafixers.util.Pair;
 import com.swiftlicious.versionbridge.nms.entity.player.FakePlayer;
 
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
+import net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
@@ -40,6 +40,8 @@ import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 
 /**
  * A figure like a player, with a skin, only its viewers see: a mannequin,
@@ -185,7 +187,7 @@ public final class PlayerInstance implements FakePlayer {
 	public void swing(Player viewer) {
 		if (!viewers.containsKey(viewer.getUniqueId()) || !canView(viewer))
 			return;
-		((CraftPlayer) viewer).getHandle().connection.send(new ClientboundAnimatePacket(zombie, 0));
+		((CraftPlayer) viewer).getHandle().connection.send(new ClientboundSwingAnimationPacket(zombie, InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT));
 	}
 
 	@Override
