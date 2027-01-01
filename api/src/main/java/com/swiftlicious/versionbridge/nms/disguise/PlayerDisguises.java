@@ -102,19 +102,25 @@ public final class PlayerDisguises implements Listener {
 	private static final class Disguise {
 		private final @NotNull UUID owner;
 		private final @NotNull Function<Player, String> name;
+		/** The text under the name, or null for none. */
+		private final @Nullable Function<Player, String> below;
 		private @NotNull FakeZombie zombie;
 		private @NotNull UUID worldId;
 		private @NotNull Location last;
 		private final @NotNull Set<UUID> viewers = new HashSet<>();
 		private final @NotNull Map<EquipmentSlot, ItemStack> gear = new HashMap<>();
 		private boolean glowing;
-		/** The text over the zombie as last sent. */
+		/** The text over the zombie as last sent, and under its name. */
 		private @Nullable String shownName;
+		private @Nullable String shownBelow;
+		/** Whether the text under the name has a line of its own; else it follows the name. */
+		private boolean twoLines;
 
-		private Disguise(@NotNull UUID owner, @NotNull Function<Player, String> name, @NotNull FakeZombie zombie,
-				@NotNull Location at) {
+		private Disguise(@NotNull UUID owner, @NotNull Function<Player, String> name,
+				@Nullable Function<Player, String> below, @NotNull FakeZombie zombie, @NotNull Location at) {
 			this.owner = owner;
 			this.name = name;
+			this.below = below;
 			this.zombie = zombie;
 			this.worldId = Objects.requireNonNull(at.getWorld()).getUID();
 			this.last = at.clone();
@@ -173,13 +179,32 @@ public final class PlayerDisguises implements Listener {
 	 * @return whether they are disguised; false if this server cannot
 	 */
 	public boolean disguise(@NotNull Player player, @NotNull Function<Player, String> name) {
+		return disguise(player, name, null);
+	}
+
+	/**
+	 * Disguises a player as a zombie in the gear they have on now, with a second
+	 * line of text under the name, such as their health, as players have under
+	 * theirs. Before Minecraft 1.20.5, where a zombie can't have a second line,
+	 * that text follows the name on its line instead.
+	 *
+	 * @param player the player
+	 * @param name   the JSON text shown over the zombie, asked again every few ticks and sent when it
+	 *               changes; null for none
+	 * @param below  the JSON text under the name, asked again the same way; null for none
+	 * @return whether they are disguised; false if this server cannot
+	 * @since 1.0.19
+	 */
+	public boolean disguise(@NotNull Player player, @NotNull Function<Player, String> name,
+			@Nullable Function<Player, String> below) {
 		if (disguises.containsKey(player.getUniqueId()))
 			return true;
 		final FakeZombie zombie = create(player, name);
 		if (zombie == null)
 			return false;
-		final Disguise disguise = new Disguise(player.getUniqueId(), name, zombie, player.getLocation());
+		final Disguise disguise = new Disguise(player.getUniqueId(), name, below, zombie, player.getLocation());
 		disguise.shownName = name.apply(player);
+		lines(player, disguise);
 		disguises.put(player.getUniqueId(), disguise);
 		owners.put(zombie.entityID(), player.getUniqueId());
 		clicks.watch(zombie.entityID());
@@ -364,6 +389,7 @@ public final class PlayerDisguises implements Listener {
 		replacement.glowing(disguise.glowing);
 		for (Map.Entry<EquipmentSlot, ItemStack> worn : disguise.gear.entrySet())
 			replacement.equipment(worn.getKey(), worn.getValue());
+		lines(owner, disguise);
 		return true;
 	}
 
@@ -384,7 +410,8 @@ public final class PlayerDisguises implements Listener {
 		for (Player viewer : owner.getWorld().getPlayers())
 			if (!disguise.viewers.contains(viewer.getUniqueId()) && canView(viewer, owner, at)) {
 				disguise.viewers.add(viewer.getUniqueId());
-				disguise.zombie.spawn(viewer);
+				// Shown where the player is now: the zombie isn't moved while nobody sees it.
+				disguise.zombie.move(viewer, at, isOnGround(owner));
 			}
 	}
 
@@ -429,14 +456,49 @@ public final class PlayerDisguises implements Listener {
 		}
 	}
 
-	/** Asks for the text over the zombie again, and sends it if it changed. */
+	/** Asks for the text over the zombie again, and sends what changed. */
 	private void syncName(@NotNull Player owner, @NotNull Disguise disguise) {
-		final String now = disguise.name.apply(owner);
-		if (now == null || now.equals(disguise.shownName))
+		final String name = disguise.name.apply(owner);
+		final String below = disguise.below == null ? null : disguise.below.apply(owner);
+		final boolean nameChanged = name != null && !name.equals(disguise.shownName);
+		final boolean belowChanged = !Objects.equals(below, disguise.shownBelow);
+		if (!nameChanged && !belowChanged)
 			return;
-		disguise.shownName = now;
-		disguise.zombie.name(now);
+		disguise.shownName = name;
+		if (disguise.twoLines) {
+			if (belowChanged) {
+				disguise.shownBelow = below;
+				disguise.zombie.label(below);
+			}
+			if (!nameChanged)
+				return;
+			disguise.zombie.name(name);
+		} else {
+			disguise.shownBelow = below;
+			disguise.zombie.name(oneLine(name, below));
+		}
 		forEachViewer(disguise, disguise.zombie::updateMetaData);
+	}
+
+	/**
+	 * Puts the text under the name on its own line where the zombie can have one,
+	 * and after the name where it can't. Done before the zombie is shown.
+	 */
+	private void lines(@NotNull Player owner, @NotNull Disguise disguise) {
+		final String below = disguise.below == null ? null : disguise.below.apply(owner);
+		disguise.shownBelow = below;
+		disguise.twoLines = below != null && disguise.zombie.label(below);
+		if (below != null && !disguise.twoLines)
+			disguise.zombie.name(oneLine(disguise.shownName, below));
+	}
+
+	/** The name with the text under it following it on one line, as JSON. */
+	private static @Nullable String oneLine(@Nullable String name, @Nullable String below) {
+		if (below == null)
+			return name;
+		if (name == null)
+			return below;
+		return "[\"\"," + name + ",\" \"," + below + "]";
 	}
 
 	/** Copies the player's gear onto the zombie; sends it if anything changed, or if forced. */

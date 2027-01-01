@@ -41,6 +41,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
+import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.Unpooled;
 
 /**
  * A zombie only its viewers see, such as one a player is disguised as. It is
@@ -57,6 +60,9 @@ public final class ZombieInstance implements FakeZombie {
 	private String name;
 	private boolean glowing;
 	private boolean onGround = true;
+
+	/** The second line under its name, riding on it; null for none. */
+	private TextDisplayInstance label;
 
 	private record ViewerState(Player player, Location location) {
 	}
@@ -100,6 +106,10 @@ public final class ZombieInstance implements FakeZombie {
 		handle.connection.send(metaPacket());
 		handle.connection.send(new ClientboundRotateHeadPacket(zombie, packedAngle(location.getYaw())));
 		handle.connection.send(equipmentPacket());
+		if (label != null) {
+			label.spawn(player);
+			handle.connection.send(passengersPacket());
+		}
 	}
 
 	@Override
@@ -133,8 +143,9 @@ public final class ZombieInstance implements FakeZombie {
 		final ViewerState removed = viewers.remove(player.getUniqueId());
 		if (removed == null || !removed.player().isOnline())
 			return;
-		((CraftPlayer) removed.player()).getHandle().connection
-				.send(new ClientboundRemoveEntitiesPacket(zombie.getId()));
+		((CraftPlayer) removed.player()).getHandle().connection.send(label == null
+				? new ClientboundRemoveEntitiesPacket(zombie.getId())
+				: new ClientboundRemoveEntitiesPacket(zombie.getId(), label.entityID()));
 	}
 
 	@Override
@@ -195,10 +206,49 @@ public final class ZombieInstance implements FakeZombie {
 	}
 
 	@Override
+	public boolean label(String json) {
+		if (json == null) {
+			if (label != null)
+				for (ViewerState viewer : new ArrayList<>(viewers.values()))
+					if (viewer.player().isOnline())
+						label.destroy(viewer.player());
+			label = null;
+			return true;
+		}
+		final boolean fresh = label == null;
+		if (fresh) {
+			label = new TextDisplayInstance(location);
+			// The dark backing a name tag has.
+			label.rgba(0, 0, 0, 64);
+		}
+		label.name(json);
+		for (ViewerState viewer : new ArrayList<>(viewers.values())) {
+			if (!viewer.player().isOnline())
+				continue;
+			if (fresh) {
+				label.spawn(viewer.player());
+				((CraftPlayer) viewer.player()).getHandle().connection.send(passengersPacket());
+			} else
+				label.updateMetaData(viewer.player());
+		}
+		return true;
+	}
+
+	/** The label riding the zombie, so the viewer's game keeps it on its head. */
+	private ClientboundSetPassengersPacket passengersPacket() {
+		final FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+		buffer.writeVarInt(zombie.getId());
+		buffer.writeVarIntArray(new int[] { label.entityID() });
+		return ClientboundSetPassengersPacket.STREAM_CODEC.decode(buffer);
+	}
+
+	@Override
 	public void die(Player viewer) {
 		if (!viewers.containsKey(viewer.getUniqueId()) || !canView(viewer))
 			return;
 		((CraftPlayer) viewer).getHandle().connection.send(new ClientboundEntityEventPacket(zombie, (byte) 3));
+		if (label != null)
+			label.destroy(viewer);
 	}
 
 	@Override

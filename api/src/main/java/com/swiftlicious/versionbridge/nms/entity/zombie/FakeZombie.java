@@ -72,6 +72,20 @@ public interface FakeZombie extends FakeNamedEntity {
 	 */
 	void die(@NotNull Player viewer);
 
+	/**
+	 * A second line of text under its name, such as a player's health under
+	 * theirs; null takes it away. It rides on the zombie, so it moves with it,
+	 * and is shown to its viewers now and with every spawn after.
+	 *
+	 * @param json the text, as JSON; null for none
+	 * @return whether it can be shown: false before Minecraft 1.20.5, where
+	 *         nothing is shown
+	 * @since 1.0.19
+	 */
+	default boolean label(@Nullable String json) {
+		return false;
+	}
+
 	/** Removes it from every viewer's screen. */
 	void destroyAll();
 
