@@ -1,7 +1,9 @@
 package com.swiftlicious.versionbridge.nms.disguise;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -13,6 +15,7 @@ import java.util.function.BiPredicate;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -47,6 +50,13 @@ import com.swiftlicious.versionbridge.nms.entity.zombie.FakeZombie;
  * {@link #hit(Player, Player)} on the thread that owns the players.
  * </p>
  *
+ * <p>
+ * The text over a zombie is asked for again every few ticks and sent when it
+ * changes, so it can show something that changes, such as the player's
+ * health. A disguised player who dies can be shown falling as a zombie with
+ * {@link #killed(Player)}.
+ * </p>
+ *
  * @since 1.0.14
  */
 public final class PlayerDisguises implements Listener {
@@ -67,6 +77,10 @@ public final class PlayerDisguises implements Listener {
 	private static final double HIT_RANGE = 6.0;
 	/** How often the gear is checked, in ticks. */
 	private static final int EQUIPMENT_EVERY = 5;
+	/** How often the text over a zombie is asked for again, in ticks. */
+	private static final int NAME_EVERY = 5;
+	/** How long a killed zombie lies there before it goes, in ticks, as a zombie killed in the world does. */
+	private static final int DEATH_TICKS = 20;
 	private static final EquipmentSlot[] WORN = { EquipmentSlot.HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.HEAD,
 			EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 
@@ -77,7 +91,13 @@ public final class PlayerDisguises implements Listener {
 	/** Disguised players by their zombie's entity id, read on network threads. */
 	private final @NotNull Map<Integer, UUID> owners = new ConcurrentHashMap<>();
 	private @NotNull BiPredicate<Player, Player> mayView = (viewer, owner) -> true;
+	/** Killed zombies lying there until they go. Only touched on the main thread. */
+	private final @NotNull List<Dying> dying = new ArrayList<>();
 	private int ticks;
+
+	/** A killed zombie, lying there for the players who saw it fall until a tick. */
+	private record Dying(@NotNull FakeZombie zombie, @NotNull Set<UUID> viewers, int until) {
+	}
 
 	private static final class Disguise {
 		private final @NotNull UUID owner;
@@ -88,6 +108,8 @@ public final class PlayerDisguises implements Listener {
 		private final @NotNull Set<UUID> viewers = new HashSet<>();
 		private final @NotNull Map<EquipmentSlot, ItemStack> gear = new HashMap<>();
 		private boolean glowing;
+		/** The text over the zombie as last sent. */
+		private @Nullable String shownName;
 
 		private Disguise(@NotNull UUID owner, @NotNull Function<Player, String> name, @NotNull FakeZombie zombie,
 				@NotNull Location at) {
@@ -146,7 +168,8 @@ public final class PlayerDisguises implements Listener {
 	 * Disguises a player as a zombie in the gear they have on now.
 	 *
 	 * @param player the player
-	 * @param name   the JSON text shown over the zombie, asked again if they change worlds; null for none
+	 * @param name   the JSON text shown over the zombie, asked again every few ticks and sent when it
+	 *               changes; null for none
 	 * @return whether they are disguised; false if this server cannot
 	 */
 	public boolean disguise(@NotNull Player player, @NotNull Function<Player, String> name) {
@@ -156,6 +179,7 @@ public final class PlayerDisguises implements Listener {
 		if (zombie == null)
 			return false;
 		final Disguise disguise = new Disguise(player.getUniqueId(), name, zombie, player.getLocation());
+		disguise.shownName = name.apply(player);
 		disguises.put(player.getUniqueId(), disguise);
 		owners.put(zombie.entityID(), player.getUniqueId());
 		clicks.watch(zombie.entityID());
@@ -169,6 +193,27 @@ public final class PlayerDisguises implements Listener {
 		remove(player.getUniqueId());
 	}
 
+	/**
+	 * The player under a disguise died: everyone who sees their zombie watches
+	 * it fall over, and it goes in a puff a second later. The disguise ends
+	 * now, as {@link #undisguise(Player)} would; keep the player's body hidden
+	 * meanwhile, so no one sees it fall too.
+	 *
+	 * @param player who died
+	 * @return whether they were disguised
+	 * @since 1.0.18
+	 */
+	public boolean killed(@NotNull Player player) {
+		final Disguise disguise = disguises.remove(player.getUniqueId());
+		if (disguise == null)
+			return false;
+		owners.remove(disguise.zombie.entityID());
+		clicks.unwatch(disguise.zombie.entityID());
+		forEachViewer(disguise, disguise.zombie::die);
+		dying.add(new Dying(disguise.zombie, Set.copyOf(disguise.viewers), ticks + DEATH_TICKS));
+		return true;
+	}
+
 	/** Whether a player is disguised. */
 	public boolean isDisguised(@NotNull Player player) {
 		return disguises.containsKey(player.getUniqueId());
@@ -178,6 +223,9 @@ public final class PlayerDisguises implements Listener {
 	public void clear() {
 		for (UUID owner : Set.copyOf(disguises.keySet()))
 			remove(owner);
+		for (Dying dead : List.copyOf(dying))
+			gone(dead, false);
+		dying.clear();
 	}
 
 	/** Takes every disguise away and stops hearing hits, when the plugin stops. */
@@ -205,9 +253,17 @@ public final class PlayerDisguises implements Listener {
 
 	/** Moves, dresses and shows every disguise to whoever is near it. Call it every tick. */
 	public void tick() {
+		ticks++;
+		if (!dying.isEmpty())
+			for (Dying dead : List.copyOf(dying))
+				if (ticks >= dead.until()) {
+					dying.remove(dead);
+					gone(dead, true);
+				}
 		if (disguises.isEmpty())
 			return;
-		final boolean gear = ++ticks % EQUIPMENT_EVERY == 0;
+		final boolean gear = ticks % EQUIPMENT_EVERY == 0;
+		final boolean names = ticks % NAME_EVERY == 0;
 		for (Disguise disguise : Set.copyOf(disguises.values())) {
 			final Player owner = Bukkit.getPlayer(disguise.owner);
 			if (owner == null || !owner.isOnline()) {
@@ -218,6 +274,8 @@ public final class PlayerDisguises implements Listener {
 				continue;
 			if (gear)
 				syncGear(owner, disguise, false);
+			if (names)
+				syncName(owner, disguise);
 			if (owner.isGlowing() != disguise.glowing) {
 				disguise.glowing = owner.isGlowing();
 				disguise.zombie.glowing(disguise.glowing);
@@ -356,6 +414,29 @@ public final class PlayerDisguises implements Listener {
 			if (viewer != null)
 				action.accept(viewer);
 		}
+	}
+
+	/** A killed zombie goes, in a puff where it lay if wanted, for whoever saw it fall. */
+	private void gone(@NotNull Dying dead, boolean puff) {
+		final Location at = dead.zombie().getLocation().add(0, 0.5, 0);
+		for (UUID id : dead.viewers()) {
+			final Player viewer = Bukkit.getPlayer(id);
+			if (viewer == null)
+				continue;
+			if (puff && at.getWorld() != null && viewer.getWorld().getUID().equals(at.getWorld().getUID()))
+				viewer.spawnParticle(Particle.CLOUD, at, 12, 0.3, 0.3, 0.3, 0.02);
+			dead.zombie().destroy(viewer);
+		}
+	}
+
+	/** Asks for the text over the zombie again, and sends it if it changed. */
+	private void syncName(@NotNull Player owner, @NotNull Disguise disguise) {
+		final String now = disguise.name.apply(owner);
+		if (now == null || now.equals(disguise.shownName))
+			return;
+		disguise.shownName = now;
+		disguise.zombie.name(now);
+		forEachViewer(disguise, disguise.zombie::updateMetaData);
 	}
 
 	/** Copies the player's gear onto the zombie; sends it if anything changed, or if forced. */

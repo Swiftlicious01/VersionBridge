@@ -63,6 +63,15 @@ public interface FakeZombie extends FakeNamedEntity {
 	 */
 	void hurt(@NotNull Player viewer, float yaw);
 
+	/**
+	 * Plays its death for one viewer: it falls over and turns red, as a zombie
+	 * killed in the world does. It stays lying there until it is destroyed.
+	 *
+	 * @param viewer who sees it
+	 * @since 1.0.18
+	 */
+	void die(@NotNull Player viewer);
+
 	/** Removes it from every viewer's screen. */
 	void destroyAll();
 

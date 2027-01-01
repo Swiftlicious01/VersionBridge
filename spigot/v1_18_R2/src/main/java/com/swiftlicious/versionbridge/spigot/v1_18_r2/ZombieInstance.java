@@ -205,6 +205,13 @@ public final class ZombieInstance implements FakeZombie {
 	}
 
 	@Override
+	public void die(Player viewer) {
+		if (!viewers.containsKey(viewer.getUniqueId()) || !canView(viewer))
+			return;
+		((CraftPlayer) viewer).getHandle().connection.send(new ClientboundEntityEventPacket(zombie, (byte) 3));
+	}
+
+	@Override
 	public Location getLocation() {
 		return location.clone();
 	}

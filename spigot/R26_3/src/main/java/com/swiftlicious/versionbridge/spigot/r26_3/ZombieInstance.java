@@ -29,6 +29,7 @@ import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -191,6 +192,13 @@ public final class ZombieInstance implements FakeZombie {
 		if (!viewers.containsKey(viewer.getUniqueId()) || !canView(viewer))
 			return;
 		((CraftPlayer) viewer).getHandle().connection.send(new ClientboundHurtAnimationPacket(zombie.getId(), yaw));
+	}
+
+	@Override
+	public void die(Player viewer) {
+		if (!viewers.containsKey(viewer.getUniqueId()) || !canView(viewer))
+			return;
+		((CraftPlayer) viewer).getHandle().connection.send(new ClientboundEntityEventPacket(zombie, (byte) 3));
 	}
 
 	@Override
