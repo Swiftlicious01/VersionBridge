@@ -466,13 +466,10 @@ public final class PlayerDisguises implements Listener {
 			return;
 		disguise.shownName = name;
 		if (disguise.twoLines) {
-			if (belowChanged) {
-				disguise.shownBelow = below;
-				disguise.zombie.label(below);
-			}
-			if (!nameChanged)
-				return;
-			disguise.zombie.name(name);
+			// Both lines ride on the zombie: the game hides the name of whatever is ridden.
+			disguise.shownBelow = below;
+			disguise.zombie.label(twoLines(disguise.shownName, below));
+			return;
 		} else {
 			disguise.shownBelow = below;
 			disguise.zombie.name(oneLine(name, below));
@@ -487,9 +484,14 @@ public final class PlayerDisguises implements Listener {
 	private void lines(@NotNull Player owner, @NotNull Disguise disguise) {
 		final String below = disguise.below == null ? null : disguise.below.apply(owner);
 		disguise.shownBelow = below;
-		disguise.twoLines = below != null && disguise.zombie.label(below);
+		disguise.twoLines = below != null && disguise.zombie.label(twoLines(disguise.shownName, below));
 		if (below != null && !disguise.twoLines)
 			disguise.zombie.name(oneLine(disguise.shownName, below));
+	}
+
+	/** The name over the text under it, on two lines, as JSON. */
+	private static @NotNull String twoLines(@Nullable String name, @NotNull String below) {
+		return name == null ? below : "[\"\"," + name + ",\"\\n\"," + below + "]";
 	}
 
 	/** The name with the text under it following it on one line, as JSON. */

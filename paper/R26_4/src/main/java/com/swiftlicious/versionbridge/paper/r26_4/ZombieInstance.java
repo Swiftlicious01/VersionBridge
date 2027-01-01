@@ -61,8 +61,10 @@ public final class ZombieInstance implements FakeZombie {
 	private boolean glowing;
 	private boolean onGround = true;
 
-	/** The second line under its name, riding on it; null for none. */
+	/** The text over it, riding on it; null for none. */
 	private TextDisplayInstance label;
+	/** How far over the zombie's head the label sits, in blocks. */
+	private static final float LABEL_RAISE = 0.3F;
 
 	private record ViewerState(Player player, Location location) {
 	}
@@ -109,6 +111,7 @@ public final class ZombieInstance implements FakeZombie {
 		if (label != null) {
 			label.spawn(player);
 			handle.connection.send(passengersPacket());
+			handle.connection.send(labelOffsetPacket());
 		}
 	}
 
@@ -228,10 +231,21 @@ public final class ZombieInstance implements FakeZombie {
 			if (fresh) {
 				label.spawn(viewer.player());
 				((CraftPlayer) viewer.player()).getHandle().connection.send(passengersPacket());
+				((CraftPlayer) viewer.player()).getHandle().connection.send(labelOffsetPacket());
 			} else
 				label.updateMetaData(viewer.player());
 		}
 		return true;
+	}
+
+	/**
+	 * The label raised off the zombie's head to where a name tag sits: riding,
+	 * it starts right on top of the head.
+	 */
+	private ClientboundSetEntityDataPacket labelOffsetPacket() {
+		return new ClientboundSetEntityDataPacket(label.entityID(),
+				List.of(SynchedEntityData.DataValue.create(new EntityDataAccessor<>(11, EntityDataSerializers.VECTOR3),
+						new org.joml.Vector3f(0F, LABEL_RAISE, 0F))));
 	}
 
 	/** The label riding the zombie, so the viewer's game keeps it on its head. */

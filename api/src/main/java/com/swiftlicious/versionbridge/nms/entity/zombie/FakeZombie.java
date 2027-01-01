@@ -73,9 +73,11 @@ public interface FakeZombie extends FakeNamedEntity {
 	void die(@NotNull Player viewer);
 
 	/**
-	 * A second line of text under its name, such as a player's health under
-	 * theirs; null takes it away. It rides on the zombie, so it moves with it,
-	 * and is shown to its viewers now and with every spawn after.
+	 * Text over the zombie that rides on it, so it moves with it, sitting where
+	 * a name tag does; it can have several lines. Null takes it away. Shown to
+	 * its viewers now and with every spawn after. While it is there the game
+	 * hides the zombie's own name, as it does for anything ridden, so put the
+	 * name in it too.
 	 *
 	 * @param json the text, as JSON; null for none
 	 * @return whether it can be shown: false before Minecraft 1.20.5, where
