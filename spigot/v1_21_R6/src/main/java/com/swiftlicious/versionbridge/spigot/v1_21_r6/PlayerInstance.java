@@ -40,6 +40,7 @@ import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * A figure like a player, with a skin, only its viewers see: a mannequin,
@@ -252,6 +253,12 @@ public final class PlayerInstance implements FakePlayer {
 			zombie.setProfile(ResolvableProfile.createUnresolved(id));
 		else if (name != null && !name.isBlank())
 			zombie.setProfile(ResolvableProfile.createUnresolved(name));
+	}
+
+	@Override
+	public void defaultSkin(@NotNull UUID id) {
+		// A profile with an id and no skin: the viewer's game picks its default skin from the id.
+		zombie.setProfile(ResolvableProfile.createResolved(new com.mojang.authlib.GameProfile(id, "npc")));
 	}
 
 	@Override

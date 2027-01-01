@@ -47,6 +47,16 @@ public interface FakePlayer extends FakeNamedEntity {
 	void skinOf(@Nullable UUID id, @Nullable String name);
 
 	/**
+	 * Wears one of the game's own default skins: the one a player with this id
+	 * and no skin of their own gets, so different ids give different skins and
+	 * arm widths. Nothing is looked up. Sent with the next spawn.
+	 *
+	 * @param id picks the skin
+	 * @since 1.0.17
+	 */
+	void defaultSkin(@NotNull UUID id);
+
+	/**
 	 * Moves it for one viewer, its body and head turned to the location's yaw
 	 * and its head to its pitch.
 	 *
