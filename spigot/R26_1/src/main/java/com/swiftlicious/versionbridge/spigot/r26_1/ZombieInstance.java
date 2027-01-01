@@ -112,6 +112,8 @@ public final class ZombieInstance implements FakeZombie {
 		handle.connection.send(new ClientboundRotateHeadPacket(zombie, packedAngle(location.getYaw())));
 		handle.connection.send(equipmentPacket());
 		if (label != null) {
+			// Spawned where the zombie is now: a rider left in an area the game hasn't loaded never follows it.
+			label.location(location);
 			label.spawn(player);
 			handle.connection.send(passengersPacket());
 			handle.connection.send(labelOffsetPacket());

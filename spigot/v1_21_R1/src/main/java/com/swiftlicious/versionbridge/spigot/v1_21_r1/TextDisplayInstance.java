@@ -23,7 +23,7 @@ import java.util.UUID;
 
 public class TextDisplayInstance implements FakeTextDisplay {
 
-	private final Location location;
+	private Location location;
 	private String name;
 	private final int entityID = SelfIncreaseEntityID.getAndIncrease();
 	private final UUID uuid = UUID.randomUUID();
@@ -31,6 +31,11 @@ public class TextDisplayInstance implements FakeTextDisplay {
 
 	public TextDisplayInstance(Location location) {
 		this.location = location;
+	}
+
+	/** Moves where it is spawned next, such as to the zombie it rides. */
+	void location(Location location) {
+		this.location = location.clone();
 	}
 
 	@Override
