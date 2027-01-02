@@ -236,17 +236,22 @@ public final class FakeEntityClicks {
 		return action.ordinal() == STOP_DESTROY_ORDINAL;
 	}
 
-	/** The dig packet's action (its enum field) and position (its field holding three ints). */
+	/**
+	 * The dig packet's action and position (its field holding three ints). The
+	 * packet has two enums, the face hit and the action; the action is the one
+	 * declared inside the packet, or where it isn't, the one with a finished
+	 * break among its names.
+	 */
 	private static @NotNull Field[] digPacketFields(@NotNull Class<?> packet) throws NoSuchFieldException {
 		Field action = null;
 		Field position = null;
 		for (Field field : packet.getDeclaredFields()) {
 			if (Modifier.isStatic(field.getModifiers()))
 				continue;
-			if (action == null && field.getType().isEnum())
-				action = field;
-			else if (position == null && !field.getType().isPrimitive() && !field.getType().isEnum()
-					&& intFields(field.getType()).size() >= 3)
+			if (field.getType().isEnum()) {
+				if (action == null && isDigAction(packet, field.getType()))
+					action = field;
+			} else if (position == null && !field.getType().isPrimitive() && intFields(field.getType()).size() >= 3)
 				position = field;
 		}
 		if (action == null || position == null)
@@ -254,6 +259,16 @@ public final class FakeEntityClicks {
 		action.setAccessible(true);
 		position.setAccessible(true);
 		return new Field[] { action, position };
+	}
+
+	/** Whether an enum is the dig packet's action, rather than the face that was hit. */
+	private static boolean isDigAction(@NotNull Class<?> packet, @NotNull Class<?> type) {
+		if (packet.equals(type.getEnclosingClass()))
+			return true;
+		for (Object constant : type.getEnumConstants())
+			if (((Enum<?>) constant).name().equals(STOP_DESTROY))
+				return true;
+		return false;
 	}
 
 	/** A block position's x, y and z: its first three ints, declared on the vector it extends. */
