@@ -1453,6 +1453,12 @@ public class NMSUtilsR26_3 implements NMSHandler {
 	}
 
 	@Override
+	public com.swiftlicious.versionbridge.nms.entity.zombie.FakeZombie createFakeMob(Location location,
+			org.bukkit.entity.EntityType type) {
+		return new ZombieInstance(location, type);
+	}
+
+	@Override
 	public com.swiftlicious.versionbridge.nms.entity.player.FakePlayer createFakePlayer(Location location) {
 		return new PlayerInstance(location);
 	}

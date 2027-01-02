@@ -1449,6 +1449,12 @@ public class NMSUtils1_21_R5 implements NMSHandler {
 	}
 
 	@Override
+	public com.swiftlicious.versionbridge.nms.entity.zombie.FakeZombie createFakeMob(Location location,
+			org.bukkit.entity.EntityType type) {
+		return new ZombieInstance(location, type);
+	}
+
+	@Override
 	public boolean attack(Player attacker, org.bukkit.entity.Entity target) {
 		if (!(target instanceof org.bukkit.craftbukkit.v1_21_R5.entity.CraftEntity craft))
 			return false;

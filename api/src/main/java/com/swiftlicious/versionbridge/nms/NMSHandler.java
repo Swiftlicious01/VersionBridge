@@ -807,6 +807,24 @@ public interface NMSHandler {
 	}
 
 	/**
+	 * Creates a fake mob of any living kind, a skeleton, a spider or a piglin,
+	 * that works as {@link #createFakeZombie(Location)} does: shown only to the
+	 * players it is spawned for, never added to the server world, with gear,
+	 * a name, a label, swings, hurt flashes and deaths. A kind this server
+	 * can't make as a mob comes back as a zombie.
+	 *
+	 * @param location the initial position and rotation in a loaded world
+	 * @param type     the kind of mob
+	 * @return the fake mob, or null on adapters that do not support it
+	 * @since 1.0.23
+	 */
+	@Nullable
+	default com.swiftlicious.versionbridge.nms.entity.zombie.FakeZombie createFakeMob(@NotNull Location location,
+			@NotNull org.bukkit.entity.EntityType type) {
+		return null;
+	}
+
+	/**
 	 * Creates a figure that looks like a player, with a skin, shown only to
 	 * the players it is spawned for and never in the tab list. It is never
 	 * added to the server world. Callers own viewer updates and must destroy it

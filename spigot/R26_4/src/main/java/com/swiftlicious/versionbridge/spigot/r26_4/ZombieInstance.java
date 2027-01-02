@@ -52,7 +52,7 @@ import io.netty.buffer.Unpooled;
 public final class ZombieInstance implements FakeZombie {
 
 	private final UUID worldId;
-	private final Zombie zombie;
+	private final net.minecraft.world.entity.Mob zombie;
 	private final Map<UUID, ViewerState> viewers = new HashMap<>();
 	private final Map<EquipmentSlot, org.bukkit.inventory.ItemStack> equipment = new EnumMap<>(EquipmentSlot.class);
 
@@ -72,14 +72,40 @@ public final class ZombieInstance implements FakeZombie {
 	}
 
 	public ZombieInstance(Location location) {
+		this(location, null);
+	}
+
+	/**
+	 * A fake mob of any living kind, shown and moved as the zombie is; a kind
+	 * this server can't make, or one that isn't a mob, is a zombie.
+	 */
+	public ZombieInstance(Location location, org.bukkit.entity.EntityType type) {
 		this.location = location.clone();
 		this.worldId = Objects.requireNonNull(location.getWorld()).getUID();
 		final ServerLevel world = ((CraftWorld) location.getWorld()).getHandle();
-		this.zombie = new Zombie(EntityTypes.ZOMBIE, world);
+		this.zombie = type == null || type == org.bukkit.entity.EntityType.ZOMBIE ? new Zombie(EntityTypes.ZOMBIE, world)
+				: mob(type, location, world);
 		this.zombie.setNoAi(true);
 		this.zombie.setSilent(true);
 		position(location, true);
 		// Never add this entity to the server world.
+	}
+
+	/** A mob of a kind, never added to the world; a zombie when the kind can't be made as a mob. */
+	private static net.minecraft.world.entity.Mob mob(org.bukkit.entity.EntityType type, Location location,
+			ServerLevel world) {
+		org.bukkit.entity.Entity created = null;
+		try {
+			final Class<? extends org.bukkit.entity.Entity> entityClass = type.getEntityClass();
+			if (entityClass != null)
+				created = location.getWorld().createEntity(location, entityClass);
+		} catch (RuntimeException unsupported) {
+			created = null;
+		}
+		final net.minecraft.world.entity.Entity made = created instanceof org.bukkit.craftbukkit.entity.CraftEntity craft
+				? craft.getHandle()
+				: null;
+		return made instanceof net.minecraft.world.entity.Mob mob ? mob : new Zombie(EntityTypes.ZOMBIE, world);
 	}
 
 	private void position(Location target, boolean onGround) {
