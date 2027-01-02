@@ -52,6 +52,18 @@ public interface FakeZombie extends FakeNamedEntity {
 	 */
 	void glowing(boolean glowing);
 
+	/**
+	 * Whether it glows for one viewer only; everyone else sees it as
+	 * {@link #glowing(boolean)} has it. Sent to that viewer now, if they see it,
+	 * and kept through every later update and spawn for them.
+	 *
+	 * @param viewer  who sees it glow
+	 * @param glowing whether they do
+	 * @since 1.0.22
+	 */
+	default void glowing(@NotNull Player viewer, boolean glowing) {
+	}
+
 	/** Swings its main arm for one viewer, as a hit does. */
 	void swing(@NotNull Player viewer);
 

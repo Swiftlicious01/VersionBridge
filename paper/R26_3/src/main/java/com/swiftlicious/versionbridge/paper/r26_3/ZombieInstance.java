@@ -59,6 +59,8 @@ public final class ZombieInstance implements FakeZombie {
 	private Location location;
 	private String name;
 	private boolean glowing;
+	/** Who sees it glow whatever glowing says. */
+	private final java.util.Set<java.util.UUID> glowingFor = new java.util.HashSet<>();
 	private boolean onGround = true;
 
 	/** The text over it, riding on it; null for none. */
@@ -105,7 +107,7 @@ public final class ZombieInstance implements FakeZombie {
 				location.getY(), location.getZ(), location.getPitch(), location.getYaw(), zombie.getType(), 0, Vec3.ZERO,
 				location.getYaw()));
 		viewers.put(player.getUniqueId(), new ViewerState(player, location.clone()));
-		handle.connection.send(metaPacket());
+		handle.connection.send(metaPacket(player));
 		handle.connection.send(new ClientboundRotateHeadPacket(zombie, packedAngle(location.getYaw())));
 		handle.connection.send(equipmentPacket());
 		if (label != null) {
@@ -175,6 +177,12 @@ public final class ZombieInstance implements FakeZombie {
 	}
 
 	@Override
+	public void glowing(Player viewer, boolean glowing) {
+		if (glowing ? glowingFor.add(viewer.getUniqueId()) : glowingFor.remove(viewer.getUniqueId()))
+			updateMetaData(viewer);
+	}
+
+	@Override
 	public void equipment(EquipmentSlot slot, org.bukkit.inventory.ItemStack item) {
 		if (item == null || item.getType().isAir())
 			equipment.remove(slot);
@@ -186,7 +194,7 @@ public final class ZombieInstance implements FakeZombie {
 	public void updateMetaData(Player player) {
 		if (!viewers.containsKey(player.getUniqueId()) || !canView(player))
 			return;
-		((CraftPlayer) player).getHandle().connection.send(metaPacket());
+		((CraftPlayer) player).getHandle().connection.send(metaPacket(player));
 	}
 
 	@Override
@@ -272,10 +280,10 @@ public final class ZombieInstance implements FakeZombie {
 		return location.clone();
 	}
 
-	private ClientboundSetEntityDataPacket metaPacket() {
+	private ClientboundSetEntityDataPacket metaPacket(Player viewer) {
 		final List<SynchedEntityData.DataValue<?>> values = new ArrayList<>();
 		values.add(SynchedEntityData.DataValue.create(new EntityDataAccessor<>(0, EntityDataSerializers.BYTE),
-				glowing ? (byte) 0x40 : (byte) 0));
+				glowing || glowingFor.contains(viewer.getUniqueId()) ? (byte) 0x40 : (byte) 0));
 		values.add(SynchedEntityData.DataValue.create(new EntityDataAccessor<>(2, EntityDataSerializers.OPTIONAL_COMPONENT),
 				name == null ? Optional.empty() : Optional.of(CraftChatMessage.fromJSON(name))));
 		values.add(SynchedEntityData.DataValue.create(new EntityDataAccessor<>(3, EntityDataSerializers.BOOLEAN),

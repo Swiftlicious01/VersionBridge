@@ -110,6 +110,8 @@ public final class PlayerDisguises implements Listener {
 		private final @NotNull Set<UUID> viewers = new HashSet<>();
 		private final @NotNull Map<EquipmentSlot, ItemStack> gear = new HashMap<>();
 		private boolean glowing;
+		/** Who sees it glow, whatever the player's own glowing. */
+		private final @NotNull Set<UUID> glowingFor = new HashSet<>();
 		/** The text over the zombie as last sent, and under its name. */
 		private @Nullable String shownName;
 		private @Nullable String shownBelow;
@@ -236,6 +238,25 @@ public final class PlayerDisguises implements Listener {
 		clicks.unwatch(disguise.zombie.entityID());
 		forEachViewer(disguise, disguise.zombie::die);
 		dying.add(new Dying(disguise.zombie, Set.copyOf(disguise.viewers), ticks + DEATH_TICKS));
+		return true;
+	}
+
+	/**
+	 * Makes a player's disguise glow for one viewer only, or stop. Everyone else
+	 * sees it as before. It lasts until turned off or the disguise ends.
+	 *
+	 * @param owner   the disguised player
+	 * @param viewer  who sees it glow
+	 * @param glowing whether they do
+	 * @return whether the player is disguised
+	 * @since 1.0.22
+	 */
+	public boolean glowFor(@NotNull Player owner, @NotNull Player viewer, boolean glowing) {
+		final Disguise disguise = disguises.get(owner.getUniqueId());
+		if (disguise == null)
+			return false;
+		if (glowing ? disguise.glowingFor.add(viewer.getUniqueId()) : disguise.glowingFor.remove(viewer.getUniqueId()))
+			disguise.zombie.glowing(viewer, glowing);
 		return true;
 	}
 
@@ -387,6 +408,11 @@ public final class PlayerDisguises implements Listener {
 		owners.put(replacement.entityID(), disguise.owner);
 		clicks.watch(replacement.entityID());
 		replacement.glowing(disguise.glowing);
+		for (UUID id : disguise.glowingFor) {
+			final Player viewer = Bukkit.getPlayer(id);
+			if (viewer != null)
+				replacement.glowing(viewer, true);
+		}
 		for (Map.Entry<EquipmentSlot, ItemStack> worn : disguise.gear.entrySet())
 			replacement.equipment(worn.getKey(), worn.getValue());
 		lines(owner, disguise);
