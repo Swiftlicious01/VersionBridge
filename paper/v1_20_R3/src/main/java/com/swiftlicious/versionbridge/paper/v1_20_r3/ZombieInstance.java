@@ -85,17 +85,8 @@ public final class ZombieInstance implements FakeZombie {
 	/** A mob of a kind, never added to the world; a zombie when the kind can't be made as a mob. */
 	private static net.minecraft.world.entity.Mob mob(org.bukkit.entity.EntityType type, Location location,
 			ServerLevel world) {
-		org.bukkit.entity.Entity created = null;
-		try {
-			final Class<? extends org.bukkit.entity.Entity> entityClass = type.getEntityClass();
-			if (entityClass != null)
-				created = location.getWorld().createEntity(location, entityClass);
-		} catch (RuntimeException unsupported) {
-			created = null;
-		}
-		final net.minecraft.world.entity.Entity made = created instanceof org.bukkit.craftbukkit.v1_20_R3.entity.CraftEntity craft
-				? craft.getHandle()
-				: null;
+		final net.minecraft.world.entity.Entity made = net.minecraft.world.entity.EntityType
+				.byString(type.getKey().toString()).map(kind -> kind.create(world)).orElse(null);
 		return made instanceof net.minecraft.world.entity.Mob mob ? mob : new Zombie(EntityType.ZOMBIE, world);
 	}
 

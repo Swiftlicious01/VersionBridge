@@ -32,6 +32,12 @@ import io.netty.channel.ChannelPipeline;
  * {@link #isListening()} is false and no clicks are heard.
  * </p>
  *
+ * <p>
+ * It can also hear a player finish breaking a block ({@link #onDig}), which
+ * the server would otherwise answer with what it has there: for a block that
+ * exists only on the player's screen, that puts the block back.
+ * </p>
+ *
  * @since 1.0.14
  */
 public final class FakeEntityClicks {
@@ -46,6 +52,30 @@ public final class FakeEntityClicks {
 		 */
 		void clicked(@NotNull UUID clicker, int entityId, boolean attack);
 	}
+
+	/**
+	 * Told when a player finishes breaking a block. Called on the player's
+	 * network thread, before the server handles it, so a block change sent from
+	 * here reaches the player before the server's answer.
+	 *
+	 * @since 1.0.23
+	 */
+	@FunctionalInterface
+	public interface DigHandler {
+		/**
+		 * @param digger who broke it
+		 * @param x      the block's x
+		 * @param y      the block's y
+		 * @param z      the block's z
+		 */
+		void dug(@NotNull UUID digger, int x, int y, int z);
+	}
+
+	/** The packet a block being broken arrives in, Mojang's name first, then Spigot's. */
+	private static final Set<String> DIG = Set.of("ServerboundPlayerActionPacket", "PacketPlayInBlockDig");
+	/** The dig action's name for a finished break, and its place among the actions where names are obfuscated. */
+	private static final String STOP_DESTROY = "STOP_DESTROY_BLOCK";
+	private static final int STOP_DESTROY_ORDINAL = 2;
 
 	/** The packet a click on an entity arrives in, Mojang's name first, then Spigot's. */
 	private static final Set<String> INTERACT = Set.of("ServerboundInteractPacket", "PacketPlayInUseEntity");
@@ -63,6 +93,10 @@ public final class FakeEntityClicks {
 	private final @NotNull Map<Class<?>, Field[]> channelPaths = new ConcurrentHashMap<>();
 	/** Each interact packet class's entity id and action fields. */
 	private final @NotNull Map<Class<?>, Field[]> packetFields = new ConcurrentHashMap<>();
+	/** Each dig packet class's action and position fields, and each position class's x, y and z. */
+	private final @NotNull Map<Class<?>, Field[]> digFields = new ConcurrentHashMap<>();
+	private final @NotNull Map<Class<?>, Field[]> positionFields = new ConcurrentHashMap<>();
+	private volatile @Nullable DigHandler digHandler;
 	private final boolean listening;
 
 	/**
@@ -89,6 +123,16 @@ public final class FakeEntityClicks {
 	/** Whether clicks are heard on this server. */
 	public boolean isListening() {
 		return listening;
+	}
+
+	/**
+	 * Starts, or with null stops, telling a handler about every block a
+	 * listening player finishes breaking. The break still goes on to the server.
+	 *
+	 * @since 1.0.23
+	 */
+	public void onDig(@Nullable DigHandler handler) {
+		this.digHandler = handler;
 	}
 
 	/** Starts handing clicks on an entity id to the handler. */
@@ -159,6 +203,83 @@ public final class FakeEntityClicks {
 		}
 	}
 
+	/** The block a packet says was finished breaking, as x, y and z; null for any other packet. */
+	private @Nullable int[] dig(@NotNull Object packet) {
+		if (!DIG.contains(packet.getClass().getSimpleName()))
+			return null;
+		try {
+			Field[] fields = digFields.get(packet.getClass());
+			if (fields == null) {
+				fields = digPacketFields(packet.getClass());
+				digFields.put(packet.getClass(), fields);
+			}
+			if (!(fields[0].get(packet) instanceof Enum<?> action) || !isStopDestroy(action))
+				return null;
+			final Object position = fields[1].get(packet);
+			if (position == null)
+				return null;
+			Field[] xyz = positionFields.get(position.getClass());
+			if (xyz == null) {
+				xyz = positionFields(position.getClass());
+				positionFields.put(position.getClass(), xyz);
+			}
+			return new int[] { xyz[0].getInt(position), xyz[1].getInt(position), xyz[2].getInt(position) };
+		} catch (ReflectiveOperationException | RuntimeException unreadable) {
+			return null;
+		}
+	}
+
+	/** Whether a dig action is a finished break, by name, or by place where the names are obfuscated. */
+	private static boolean isStopDestroy(@NotNull Enum<?> action) {
+		if (action.name().length() > 2)
+			return action.name().equals(STOP_DESTROY);
+		return action.ordinal() == STOP_DESTROY_ORDINAL;
+	}
+
+	/** The dig packet's action (its enum field) and position (its field holding three ints). */
+	private static @NotNull Field[] digPacketFields(@NotNull Class<?> packet) throws NoSuchFieldException {
+		Field action = null;
+		Field position = null;
+		for (Field field : packet.getDeclaredFields()) {
+			if (Modifier.isStatic(field.getModifiers()))
+				continue;
+			if (action == null && field.getType().isEnum())
+				action = field;
+			else if (position == null && !field.getType().isPrimitive() && !field.getType().isEnum()
+					&& intFields(field.getType()).size() >= 3)
+				position = field;
+		}
+		if (action == null || position == null)
+			throw new NoSuchFieldException("dig action or position in " + packet.getName());
+		action.setAccessible(true);
+		position.setAccessible(true);
+		return new Field[] { action, position };
+	}
+
+	/** A block position's x, y and z: its first three ints, declared on the vector it extends. */
+	private static @NotNull Field[] positionFields(@NotNull Class<?> position) throws NoSuchFieldException {
+		final java.util.List<Field> ints = intFields(position);
+		if (ints.size() < 3)
+			throw new NoSuchFieldException("x, y and z in " + position.getName());
+		final Field[] xyz = { ints.get(0), ints.get(1), ints.get(2) };
+		for (Field field : xyz)
+			field.setAccessible(true);
+		return xyz;
+	}
+
+	/** A type's own int fields, from the topmost class that has any down, in the order declared. */
+	private static @NotNull java.util.List<Field> intFields(@NotNull Class<?> owner) {
+		final java.util.List<Field> ints = new java.util.ArrayList<>();
+		for (Class<?> type = owner; type != null && type != Object.class; type = type.getSuperclass()) {
+			final java.util.List<Field> declared = new java.util.ArrayList<>();
+			for (Field field : type.getDeclaredFields())
+				if (!Modifier.isStatic(field.getModifiers()) && field.getType() == int.class)
+					declared.add(field);
+			ints.addAll(0, declared);
+		}
+		return ints;
+	}
+
 	/**
 	 * Whether a click's action is a hit. A hit carries nothing more, where a
 	 * right-click carries its hand (and where on the entity it landed).
@@ -202,8 +323,23 @@ public final class FakeEntityClicks {
 			this.player = player;
 		}
 
+		/** Tells the dig handler about a finished break; the packet goes on to the server either way. */
+		private void tellDig(@NotNull Object message) {
+			final DigHandler digs = digHandler;
+			final int[] dug = digs == null ? null : dig(message);
+			if (dug == null)
+				return;
+			try {
+				digs.dug(player, dug[0], dug[1], dug[2]);
+			} catch (RuntimeException failed) {
+				// A failing handler must not break the player's connection.
+				return;
+			}
+		}
+
 		@Override
 		public void channelRead(ChannelHandlerContext context, Object message) throws Exception {
+			tellDig(message);
 			final int[] click = click(message);
 			if (click == null) {
 				super.channelRead(context, message);
